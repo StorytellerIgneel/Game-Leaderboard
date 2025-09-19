@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Click-to-Score Game</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+        button { font-size: 20px; padding: 10px 20px; margin: 10px; cursor: pointer; }
+        h1 { margin-bottom: 20px; }
+        ul { list-style: none; padding: 0; }
+    </style>
+</head>
+<body>
+    <h1>Click-to-Score Game</h1>
+    
+    <label>Player Name: <input type="text" id="playerName" value="GundamPilot"></label>
+    <label>New Name: <input type="text" id="newPlayerName" value=""></label>
+    <br><br>
+    
+    <button id="clickButton">Press for Score(+50)</button>
+    <button id="refreshLeaderboard">Show Events</button>
+    <button id="resetButton">Reset Score</button>
+    <button id="changePlayerNameButton">Change Player Name</button>
+    
+    <h2>Your Events</h2>
+    <ul id="eventsList"></ul>
+    
+    <h2>Leaderboard</h2>
+    <ul id="leaderboardList"></ul>
+
+    <script>
+        const clickBtn = document.getElementById('clickButton');
+        const refreshBtn = document.getElementById('refreshLeaderboard');
+        const resetBtn = document.getElementById('resetButton');
+        const eventsList = document.getElementById('eventsList');
+        const leaderboardList = document.getElementById('leaderboardList');
+        const playerNameInput = document.getElementById('playerName');
+        const newPlayerNameInput = document.getElementById('newPlayerName');
+        const changePlayerNameBtn = document.getElementById('changePlayerNameButton');
+
+        // Create / Update: Press button to send a kill event
+        clickBtn.addEventListener('click', async () => {
+            const playerName = playerNameInput.value;
+            if (!playerName) return alert("Enter player name!");
+
+            await fetch('http://127.0.0.1:5000/events', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ player_name: playerName, event_type: 'kill', score: 50 })
+            });
+            // getEvents(playerName);
+            getLeaderboard();
+        });
+
+        // Read: Fetch events for this player
+        async function getEvents(playerName) {
+            const res = await fetch(`http://127.0.0.1:5000/events/${playerName}`);
+            const data = await res.json();
+            eventsList.innerHTML = '';
+            data.forEach(e => {
+                const li = document.createElement('li');
+                li.textContent = `${e.timestamp} - ${e.event_type} +${e.score}`;
+                eventsList.appendChild(li);
+            });
+        }
+
+        // Read: Fetch top 10 leaderboard
+        async function getLeaderboard() {
+            const res = await fetch('http://127.0.0.1:5000/leaderboard');
+            const data = await res.json();
+            // console.log(data);
+            leaderboardList.innerHTML = '';
+            data.forEach(e => {
+                const li = document.createElement('li');
+                li.textContent = `${e.player_name} - ${e.total_score}`;
+                leaderboardList.appendChild(li);
+            });
+        }
+
+        //update: Change player name
+        async function changePlayerName(oldName, newName) {
+            const res = await fetch('http://127.0.0.1:5000/change_name', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ old_name: playerNameInput.value, new_name: newPlayerNameInput.value })
+            });
+            getLeaderboard();
+        }
+
+        //Delete: Reset events for this player
+        async function resetEvents(playerName) {
+            const res = await fetch('http://127.0.0.1:5000/reset_event/' + playerName, {
+                method: 'DELETE'
+            });
+            getLeaderboard();
+        }
+
+        refreshBtn.addEventListener('click', () => {
+            const playerName = playerNameInput.value;
+            getEvents(playerName);
+            getLeaderboard();
+        });
+
+        changePlayerNameBtn.addEventListener('click', () => {
+            const oldName = playerNameInput.value;
+            const newName = newPlayerNameInput.value;
+            if (!oldName || !newName) return alert("Enter both old and new player names!");
+            changePlayerName(oldName, newName);
+        }); 
+
+        resetBtn.addEventListener('click', () => {
+            const playerName = playerNameInput.value;
+            if (!playerName) return alert("Enter player name!");
+            resetEvents(playerName);
+        });
+
+        // Load initial leaderboard
+        getLeaderboard();
+    </script>
+</body>
+</html>
